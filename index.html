@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meu Calendário de Folgas 2x2</title>
+<style>
+:root{color-scheme:light;--ink:#18212f;--muted:#64748b;--line:#dbe3ec;--bg:#f3f6fa;--green:#16834a;--green-bg:#e8f6ee;--blue:#2457a7}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+main{width:min(760px,calc(100% - 28px));margin:32px auto}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,30px);box-shadow:0 8px 28px rgba(22,34,51,.06)}
+h1{margin:0 0 8px;font-size:clamp(1.55rem,4vw,2rem)}.intro{color:var(--muted);margin:0 0 24px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 24px}.step{background:#f7f9fc;border:1px solid var(--line);padding:12px;border-radius:12px;font-size:.92rem}.step b{display:block;color:var(--blue);margin-bottom:3px}
+label{display:block;font-weight:700;margin:16px 0 7px}input{width:100%;min-height:48px;padding:10px 12px;border:1px solid #b9c6d5;border-radius:10px;font:inherit;background:white;color:var(--ink)}
+input:focus,button:focus{outline:3px solid rgba(36,87,167,.2);outline-offset:2px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}.hint{color:var(--muted);font-size:.9rem;margin:7px 0 0}
+button{border:0;border-radius:10px;padding:13px 18px;min-height:48px;font:700 1rem Arial,sans-serif;cursor:pointer}.primary{background:var(--green);color:#fff;width:100%;margin-top:22px}.primary:hover{background:#116c3d}
+.secondary{background:#edf2f7;color:var(--ink);border:1px solid var(--line)}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.result{margin-top:26px;border-top:1px solid var(--line);padding-top:22px}.summary{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 18px}.stat{flex:1;min-width:145px;background:var(--green-bg);border-radius:12px;padding:14px}.stat strong{display:block;font-size:1.7rem;color:var(--green)}.stat span{color:#355b46;font-size:.9rem}
+.dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.date{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:10px 12px}.tag{color:var(--green);background:var(--green-bg);border-radius:20px;padding:3px 9px;font-size:.78rem;font-weight:700;white-space:nowrap}
+.message{margin-top:14px;padding:12px 14px;border-radius:10px;background:#fff7e6;color:#805400;display:none}footer{color:var(--muted);text-align:center;font-size:.85rem;margin:18px 0 0}
+@media(max-width:560px){main{margin:14px auto}.steps{grid-template-columns:1fr}.fields,.dates{grid-template-columns:1fr}}
+@media print{body{background:white}main{width:100%;margin:0}.panel{box-shadow:none;border:0;padding:0}.steps,form,.actions,footer{display:none!important}.result{border:0}}
+</style>
+</head>
+<body>
+<main><section class="panel">
+<h1>📅 Meu Calendário de Folgas</h1>
+<p class="intro">Organize suas folgas da escala 2x2 de um jeito simples. Informe dois dias seguidos de folga e veja todas as datas do ano.</p>
+<div class="steps" aria-label="Como funciona">
+<div class="step"><b>1. Informe</b>O primeiro dia da folga.</div><div class="step"><b>2. Confirme</b>O segundo dia da folga.</div><div class="step"><b>3. Consulte</b>O calendário completo do ano.</div>
+</div>
+<form id="form"><div class="fields">
+<div><label for="first">Primeiro dia de folga</label><input id="first" type="date" required></div>
+<div><label for="second">Segundo dia de folga</label><input id="second" type="date" required></div>
+</div>
+<p class="hint">As datas precisam ser consecutivas. Exemplo: dia 10 e dia 11.</p>
+<label for="year">Qual ano deseja consultar?</label><input id="year" type="number" min="1900" max="2200" step="1" value="2027" required>
+<button class="primary" type="submit">Gerar meu calendário de folgas</button><div id="message" class="message" role="alert"></div>
+</form>
+<section id="result" class="result" hidden aria-live="polite"><h2 id="resultTitle">Suas folgas</h2>
+<div class="summary"><div class="stat"><strong id="total">0</strong><span>dias de folga no ano</span></div><div class="stat"><strong id="blocks">0</strong><span>períodos de folga</span></div></div>
+<div class="actions"><button class="secondary" id="print" type="button">Imprimir calendário</button><button class="secondary" id="download" type="button">Baixar lista (.csv)</button></div>
+<div id="dates" class="dates"></div></section>
+</section><footer>Escala considerada: 2 dias trabalhando + 2 dias de folga, em ciclo contínuo.</footer></main>
+<script>
+(()=>{const form=document.getElementById('form'),first=document.getElementById('first'),second=document.getElementById('second'),year=document.getElementById('year'),message=document.getElementById('message'),result=document.getElementById('result');let generatedDates=[];
+const parseDate=value=>{const [y,m,d]=value.split('-').map(Number);return Date.UTC(y,m-1,d)};
+const formatDate=timestamp=>new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(timestamp));
+form.addEventListener('submit',event=>{event.preventDefault();message.style.display='none';const selectedYear=Number(year.value);if(!first.value||!second.value)return;
+if(!Number.isInteger(selectedYear)||selectedYear<1900||selectedYear>2200){message.textContent='Digite um ano válido entre 1900 e 2200.';message.style.display='block';result.hidden=true;return}
+const start=parseDate(first.value),next=parseDate(second.value);if(next-start!==86400000){message.textContent='A segunda data deve ser exatamente um dia depois da primeira.';message.style.display='block';result.hidden=true;return}
+const yearStart=Date.UTC(selectedYear,0,1),yearEnd=Date.UTC(selectedYear+1,0,1);generatedDates=[];for(let day=yearStart;day<yearEnd;day+=86400000){const difference=Math.round((day-start)/86400000),position=((difference%4)+4)%4;if(position===0||position===1)generatedDates.push(day)}
+document.getElementById('resultTitle').textContent='Suas folgas em '+selectedYear;document.getElementById('total').textContent=generatedDates.length;document.getElementById('blocks').textContent=Math.ceil(generatedDates.length/2);
+const list=document.getElementById('dates');list.replaceChildren();generatedDates.forEach(day=>{const item=document.createElement('div');item.className='date';const dateText=document.createElement('strong');dateText.textContent=formatDate(day);const tag=document.createElement('span');tag.className='tag';tag.textContent='Folga';item.append(dateText,tag);list.append(item)});result.hidden=false});
+document.getElementById('print').addEventListener('click',()=>window.print());
+document.getElementById('download').addEventListener('click',()=>{const rows=['Data;Status',...generatedDates.map(day=>formatDate(day)+';Folga')],blob=new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='calendario-de-folgas-'+year.value+'.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url)});
+})();
+</script></body></html>
