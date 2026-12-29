@@ -1,0 +1,38 @@
+name: Criar instalador do Calendário de Folgas
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o programa
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Criar executável
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          pyinstaller --onefile --windowed --clean --name Calendario_Folgas_2x2 windows/calendario_folgas.py
+
+      - name: Publicar arquivo para baixar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "v1.0.${{ github.run_number }}"
+          gh release create $tag "dist/Calendario_Folgas_2x2.exe" --repo "${{ github.repository }}" --title "Calendário de Folgas 2x2 para Windows" --notes "Programa executável para Windows. Baixe Calendario_Folgas_2x2.exe e dê dois cliques para abrir." --latest
